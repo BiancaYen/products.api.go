@@ -1,0 +1,18 @@
+server:
+  port: 8080
+  host: "0.0.0.0"
+
+database:
+  host: "localhost"
+  port: 3306
+  name: "hyve_apps"
+  user: "hyve_apps_user"
+  password: "hyve_apps_password"
+  charset: "utf8mb4"
+  parse_time: true
+  loc: "Local"
+
+logging:
+  level: "info"
+  format: "json"
+  output: "stdout"

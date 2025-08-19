@@ -1,0 +1,11 @@
+version: "2"
+sql:
+  - engine: "mysql"
+    queries: "app/drivers/db/queries"
+    schema: "app/drivers/db/migrations"
+    gen:
+      go:
+        package: "sqlc"
+        out: "app/drivers/db/gen"
+        sql_package: "database/sql"
+        sql_driver: "github.com/go-sql-driver/mysql"

@@ -1,0 +1,144 @@
+version: "3"
+
+tasks:
+  build:
+    desc: "Build the go app."
+    sources:
+      - ./app/**/*.go
+      - ./cmd/**/*.go
+    cmds:
+      - task init
+      - task gen
+      - go build -o dist/hyve-apps ./cmd/server/main.go
+
+  db-compile:
+    desc: "Statically check SQL for syntax and type errors."
+    cmds:
+      - sqlc compile
+
+  db-gen:
+    desc: "Generate source code from SQL."
+    cmds:
+      - sqlc generate
+
+  db-migration:
+    desc: "Executes the database migrations."
+    cmds:
+      - task init
+      - docker compose up --build -d --renew-anon-volumes --wait mysql
+      - go run ./cmd/server/main.go migrate
+
+  db-migration-create:
+    desc: "Create a new db migration."
+    preconditions:
+      - test -f {{.MIGRATE_BINARY}}
+    vars:
+      MIGRATE_BINARY:
+        sh: which migrate || false
+      NAME: '{{.NAME| default ""}}'
+    cmds:
+      - migrate create -ext sql -dir app/drivers/db/migrations {{.NAME}}
+
+  db-vet:
+    desc: "Vet examines queries."
+    cmds:
+      - sqlc vet
+
+  dev:
+    desc: "Run the application and mandatory services in dev mode."
+    cmds:
+      - task dev-services
+      - task --parallel run-app
+
+  dev-services:
+    desc: "Start required services for the development environment (but not the app itself)."
+    cmds:
+      - task init
+      - docker compose up --build -d --renew-anon-volumes --wait mysql
+
+  docker-build:
+    desc: "Build the docker image."
+    cmds:
+      - task init
+      - task gen
+      - docker build -t hyve-apps:latest .
+
+  docker-start:
+    desc: "Start the docker image."
+    cmds:
+      - docker compose up -d --renew-anon-volumes --wait
+
+  format:
+    desc: "Format the go app"
+    cmds:
+      - task init
+      - go fmt ./...
+
+  format-staged:
+    desc: "Format the go app, but only the staged files."
+    cmds:
+      - task init
+      - git diff --name-only --cached --diff-filter=ACMRTUB '*.go' | xargs -n1 go fmt
+      - git diff --name-only --cached --diff-filter=ACMRTUB '*.go' | xargs git add
+
+  gen:
+    desc: "Generate code from SQL and other sources."
+    cmds:
+      - task db-gen
+
+  init:
+    desc: "Initialize the project by creating necessary directories and installing dependencies."
+    cmds:
+      - mkdir -p dist
+      - mkdir -p app/drivers/db/gen
+      - mkdir -p app/drivers/db/migrations
+      - mkdir -p app/drivers/db/queries
+      - mkdir -p app/service/apps
+      - mkdir -p app/transports/http
+      - mkdir -p app/config
+      - mkdir -p app/adapters/logging
+      - mkdir -p cmd/server
+      - go mod tidy
+
+  install:
+    desc: "Install the app dependencies."
+    cmds:
+      - task init
+      - go mod download
+
+  lint:
+    desc: "Lint the go app."
+    silent: true
+    cmds:
+      - task init
+      - |
+        if (( $(gofmt -l -e . | wc -l) > 0 )); then
+          echo "Linting failed: Some files need formatting.";
+          exit 1;
+        fi
+      - go vet ./...
+
+  run:
+    desc: "Run the application."
+    cmds:
+      - task init
+      - go run ./cmd/server/main.go
+
+  run-app:
+    desc: "Run the application in development mode."
+    cmds:
+      - task init
+      - go run ./cmd/server/main.go
+
+  test:
+    desc: "Execute the test suite."
+    cmds:
+      - task init
+      - go test -v ./...
+
+  test-coverage:
+    desc: "Execute the test suite with coverage."
+    cmds:
+      - task init
+      - go test -v -coverprofile=coverage.out ./...
+      - go tool cover -html=coverage.out -o coverage.html
